@@ -8,6 +8,15 @@ go get google.golang.org/genproto@latest
 go mod tidy -e
 go mod vendor -e
 sed -i 's/archive.Gzip/compression.Gzip/' cli/command/image/build/context.go
+
+# go-activation >=1.27.4 no longer sets -buildmode=pie on linux-ppc64le because
+# golang.org/x/sys v0.49.0 crashed there (https://github.com/golang/go/issues/82324).
+# The resulting fixed-address executable cannot be mapped by qemu in CI. x/sys
+# >=v0.50.0 (resolved by `go mod tidy` above) has the fix, so build a PIE again.
+if [[ "${target_platform}" == "linux-ppc64le" ]]; then
+  export GOFLAGS="${GOFLAGS:-} -buildmode=pie"
+fi
+
 go build -mod=mod -o=${PREFIX}/bin/docker -ldflags="-s -w -X github.com/docker/cli/cli/version.Version=${PKG_VERSION}" ./cmd/docker
 
 mkdir -p ${PREFIX}/etc/bash_completion.d
